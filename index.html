@@ -30,31 +30,14 @@ button:hover:not(:disabled){border-color:var(--brand)}
 :focus-visible{outline:3px solid #9a6517;outline-offset:3px}
 button:disabled{cursor:default;opacity:.55}
 nav button[aria-pressed=true],.primary{background:var(--brand);border-color:var(--brand);color:white}
-#meta{color:var(--muted);font-size:.88rem}
-h2{margin:10px 0 16px;font-size:clamp(1.15rem,3vw,1.5rem);line-height:1.4}
-.opts{display:grid;gap:9px}
-.opts button{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left}
-.letter{font-weight:750;color:var(--brand);flex:none}
-.opts .chosen{background:#fff7e5;border-color:#a77119}
-.opts .yes{background:#e5f6ec;border-color:#278251}
-.opts .no{background:#fff0ef;border-color:#b3443f}
-#note{color:var(--muted);margin:14px 0;white-space:pre-line}
-#note:empty{margin:0}
-#result{background:var(--soft);border-left:4px solid var(--brand);padding:10px 14px;border-radius:6px}
-.actions{justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
 .settings{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.settings button{background:transparent}#sound[aria-pressed=true]{border-color:var(--brand);background:var(--soft)}
-@media(max-width:480px){main.wrap{padding-inline:12px}.hero{padding-inline:16px}.stats div{padding-inline:8px}.toolbar label,.toolbar select{width:100%}.actions button{flex:1}}
+@media(max-width:480px){main.wrap{padding-inline:12px}.hero{padding-inline:16px}.stats div{padding-inline:8px}.toolbar label,.toolbar select{width:100%}}
 :root{color-scheme:dark;--ink:#f5eef6;--muted:#c5bacd;--brand:#f2ad68;--line:#44374d;--soft:#252034;--paper:#191523}
 body{background:#100e19}
 .hero{background:linear-gradient(105deg,#281b32,#171322 68%,#48282d);padding-top:28px}
 .hero p{color:#e3bea9}
 button,select{background:#241d30;color:var(--ink)}
 nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);border-color:var(--brand);font-weight:750}
-.opts .chosen{background:#33253b;border-color:#ca9360}
-.opts .yes{background:#173127;border-color:#5fbf86}
-.opts .no{background:#391d2c;border-color:#e17783}
-.opts button:disabled{opacity:1}
-#reference{color:var(--brand)}
 .battle{position:relative;isolation:isolate;overflow:hidden;height:clamp(220px,38vw,355px);margin-bottom:13px;border:1px solid #59475e;border-radius:14px;background:linear-gradient(180deg,#141021a0,transparent 42%,#100d1ac0),url("./Dz-Law-assets/zombie-background.png") center 55%/cover,#201934}
 .hud{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;gap:8px;padding:12px;background:linear-gradient(#151021,transparent)}
 .hud span{display:block;color:#efdae9;font-size:.77rem;font-weight:750}
@@ -70,11 +53,130 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
 @keyframes recoil{35%{transform:translateX(-5%)}}
 @keyframes retreat{45%{opacity:.2;transform:translateX(10%) rotate(5deg)}}
 @keyframes lunge{45%{transform:translateX(calc(var(--approach,0%) - 14%))}}
-.game-guide{margin:0 0 10px;color:var(--muted);font-size:.88rem}
 @media(max-width:480px){.hud{padding:8px}.hud strong{font-size:1rem}.actor{width:54%;height:73%}.alice{left:0}.zombie{right:0}}
 @media(prefers-reduced-motion:reduce){.battle .actor{animation:none!important;transition:none}}
 .battle[hidden]{display:none}
-.quiz-content{min-width:0}
+.quiz{
+  --quiz-accent:#ffca91;
+  --quiz-correct:#a7ecc6;
+  --quiz-incorrect:#ffb6bc;
+  background:radial-gradient(ellipse at 0 0,#2e2336 0%,transparent 55%),#191622;
+  border-color:#4b3d53;
+  box-shadow:0 16px 36px #0b081263;
+}
+.quiz-content{min-width:0;overflow-wrap:anywhere}
+.quiz :focus-visible{outline-color:var(--quiz-accent)}
+.game-guide{margin:0 0 16px;color:var(--muted);font-size:.85rem}
+.question-meta{margin-bottom:16px}
+.question-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.question-index,.question-topic{font-size:.82rem;font-weight:680}
+.question-index{color:var(--quiz-accent);font-variant-numeric:tabular-nums}
+.question-topic{padding:3px 9px;border:1px solid #594862;border-radius:7px;background:#33263d;color:#eee1ef}
+.question-progress{
+  appearance:none;
+  height:5px;
+  margin-top:10px;
+  overflow:hidden;
+  border:0;
+  border-radius:5px;
+  background:#47384e;
+  accent-color:var(--quiz-accent);
+}
+.question-progress::-webkit-progress-bar{background:#47384e}
+.question-progress::-webkit-progress-value{border-radius:5px;background:linear-gradient(90deg,#e7a777,#ffcf99)}
+.question-progress::-moz-progress-bar{border-radius:5px;background:linear-gradient(90deg,#e7a777,#ffcf99)}
+.question-source{margin:9px 0 0;color:var(--muted);font-size:.8rem}
+#q{margin:0 0 15px;font-size:clamp(1.15rem,2.2vw,1.5rem);line-height:1.35;text-wrap:pretty}
+.question-excerpt{
+  margin:0 0 17px;
+  padding:12px 15px;
+  border:1px solid #4b3d55;
+  border-inline-start:3px solid #d5a074;
+  border-radius:0 11px 11px 0;
+  background:#241d30;
+  color:#e9dfee;
+  font-size:clamp(.94rem,1.6vw,1.04rem);
+  line-height:1.6;
+}
+.opts{display:grid;gap:8px}
+.opts button{
+  --option-badge:#3a2c43;
+  --option-accent:var(--quiz-accent);
+  display:grid;
+  grid-template-columns:32px minmax(0,1fr) 19px;
+  align-items:center;
+  gap:11px;
+  width:100%;
+  min-height:52px;
+  padding:9px 12px;
+  border-color:#4c3c55;
+  border-radius:12px;
+  background:#251e31;
+  font-size:.96rem;
+  line-height:1.45;
+  text-align:left;
+}
+.letter{
+  display:grid;
+  place-items:center;
+  aspect-ratio:1;
+  border-radius:8px;
+  background:var(--option-badge);
+  color:var(--option-accent);
+  font-size:.88rem;
+  font-weight:750;
+}
+.option-state{
+  display:grid;
+  place-items:center;
+  width:19px;
+  height:19px;
+  border:1px solid #796884;
+  border-radius:50%;
+  font-size:.75rem;
+  line-height:1;
+}
+.opts button:hover:not(:disabled){border-color:#dba97e;background:#31263c}
+.opts .chosen,.opts .chosen:hover:not(:disabled){border-color:#dba97e;background:#382b3b}
+.opts .yes,.opts .yes:hover:not(:disabled){
+  --option-badge:#244638;
+  --option-accent:var(--quiz-correct);
+  border-color:#67bb91;
+  background:#1d332b;
+}
+.opts .no,.opts .no:hover:not(:disabled){
+  --option-badge:#512d3a;
+  --option-accent:var(--quiz-incorrect);
+  border-color:#df8491;
+  background:#392531;
+}
+.opts :is(.chosen,.yes,.no) .option-state{border-color:var(--option-accent);background:var(--option-accent);color:#231b29;font-weight:800}
+.opts button:disabled{opacity:1}
+#note,#result{
+  margin:14px 0 0;
+  padding:11px 13px;
+  border:1px solid #55435d;
+  border-radius:10px;
+  background:#2c2437;
+  color:#f5eaf7;
+  font-size:.9rem;
+  white-space:pre-line;
+}
+#note:empty{margin:0;padding:0;border:0}
+#note[data-tone=correct]{border-color:#507e6b;background:#20382e;color:var(--quiz-correct)}
+#note[data-tone=incorrect]{border-color:#92616f;background:#3a2835;color:var(--quiz-incorrect)}
+#result{margin:0 0 16px;border-color:#88654e;background:#392b34;color:var(--quiz-accent);font-weight:680}
+#reference:not([hidden]){display:inline-block;color:var(--quiz-accent);text-underline-offset:3px}
+.actions{border-top:1px solid #4b3d53;padding-top:14px;margin-top:16px}
+.actions .primary{min-width:124px;margin-inline-start:auto;background:var(--quiz-accent);border-color:var(--quiz-accent)}
+.actions .primary:hover:not(:disabled){background:#ffe1ba;border-color:#ffe1ba}
+.actions .primary:disabled{background:#372b39;border-color:#5c4a59;color:#c6b5c7;opacity:1}
+@media(max-width:480px){
+  .quiz{padding:13px}
+  .opts button{gap:9px;padding-inline:9px}
+  .actions>*{flex:1 1 auto}
+  .actions .primary{min-width:0}
+}
 @media(min-width:800px){
   body:has(.survival-layout) .wrap{width:min(100%,1320px)}
   .survival-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start;gap:24px}
@@ -115,19 +217,27 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
       <div class="actor zombie" aria-hidden="true"></div>
     </div>
     <div class="quiz-content">
-    <p class="game-guide" id="game-guide" hidden>Trả lời đúng để hạ zombie. Sai mất 1 mạng. Sống sót qua tối đa 10 đợt để giữ căn cứ.</p>
-    <p id="result" role="status" hidden></p>
-    <div id="meta"></div>
-    <h2 id="q" tabindex="-1"></h2>
-    <div class="opts" id="opts"></div>
-    <p id="note" role="status"></p>
-    <a id="reference" class="hint" target="_blank" rel="noopener" hidden></a>
-    <div class="actions">
-      <button id="prev">← Trước</button>
-      <button id="reveal">Xem đáp án</button>
-      <button id="next" class="primary">Tiếp →</button>
-    </div>
-    <p class="hint">Đáp án mang tính tham khảo. Câu chưa xác định đáp án được bỏ qua khi tính độ chính xác.</p>
+      <p class="game-guide" id="game-guide" hidden>Trả lời đúng để hạ zombie. Sai mất 1 mạng. Sống sót qua tối đa 10 đợt để giữ căn cứ.</p>
+      <p id="result" role="status" hidden></p>
+      <div id="meta" class="question-meta" hidden>
+        <div class="question-meta-row">
+          <span id="question-index" class="question-index"></span>
+          <span id="question-topic" class="question-topic"></span>
+        </div>
+        <progress id="question-progress" class="question-progress" aria-label="Vị trí trong lượt luyện tập"></progress>
+        <p id="question-source" class="question-source" hidden></p>
+      </div>
+      <h2 id="q" tabindex="-1"></h2>
+      <blockquote id="question-excerpt" class="question-excerpt" hidden></blockquote>
+      <div class="opts" id="opts" role="group" aria-label="Các đáp án"></div>
+      <p id="note" role="status"></p>
+      <a id="reference" class="hint" target="_blank" rel="noopener" hidden></a>
+      <div class="actions">
+        <button id="prev">← Trước</button>
+        <button id="reveal">Xem đáp án</button>
+        <button id="next" class="primary">Tiếp →</button>
+      </div>
+      <p class="hint">Đáp án mang tính tham khảo. Câu chưa xác định đáp án được bỏ qua khi tính độ chính xác.</p>
     </div>
   </section>
   <div class="settings">
@@ -303,7 +413,10 @@ function answerText(question, chosen) {
   return question.explanation ? feedback + '\n' + question.explanation : feedback;
 }
 function showFeedback(question, chosen) {
-  $('note').textContent = answerText(question, chosen);
+  const note = $('note');
+  note.dataset.tone = chosen === undefined || question.a === null ? 'neutral'
+    : chosen === question.a ? 'correct' : 'incorrect';
+  note.textContent = answerText(question, chosen);
   const reference = $('reference');
   reference.hidden = !question.reference;
   if (question.reference) {
@@ -335,6 +448,29 @@ function renderBattle(question, choice) {
       ' Hạ ' + survival.hits + ' zombie qua ' + (pos + 1) + ' đợt.';
   }
 }
+function renderQuestion(question) {
+  const progress = $('question-progress');
+  const source = $('question-source');
+  const heading = $('q');
+  const excerpt = $('question-excerpt');
+  const sourceText = question?.reference ? '' : question?.s ?? '';
+  const prompt = question?.q ?? (current === 'wrong'
+    ? 'Bạn chưa có câu sai trong mục này.' : 'Không có câu hỏi trong mục này.');
+  const quoted = prompt.match(/^([\s\S]+?[?:])\s+([“"][\s\S]{80,}[”"][.!?]?)$/u);
+
+  $('meta').hidden = !question;
+  $('question-index').textContent = question ? `Câu ${pos + 1} / ${ids.length}` : '';
+  $('question-topic').textContent = question?.t ?? '';
+  progress.max = Math.max(ids.length, 1);
+  progress.value = question ? pos + 1 : 0;
+  source.textContent = sourceText;
+  source.hidden = !sourceText;
+  heading.textContent = quoted ? quoted[1] : prompt;
+  excerpt.hidden = !quoted;
+  excerpt.textContent = quoted?.[2] ?? '';
+  if (quoted) heading.setAttribute('aria-describedby', excerpt.id);
+  else heading.removeAttribute('aria-describedby');
+}
 function render() {
   const id = ids[pos];
   const question = questions.get(id);
@@ -349,24 +485,39 @@ function render() {
   $('next').textContent = takingExam && pos === ids.length - 1 ? 'Nộp bài' : 'Tiếp →';
   $('reveal').hidden = takingExam || playing;
   $('reveal').disabled = !question;
-  $('meta').textContent = question ? `Câu ${pos + 1}/${ids.length} · ${question.t}${question.reference ? '' : ' · ' + question.s}` : '';
-  $('q').textContent = question?.q ?? (current === 'wrong'
-    ? 'Bạn chưa có câu sai trong mục này.' : 'Không có câu hỏi trong mục này.');
+  renderQuestion(question);
   renderBattle(question, chosen);
   if (!question) return;
   const locked = playing && chosen !== undefined;
+  const graded = !takingExam && (chosen !== undefined || submitted) && question.a !== null;
   question.o.forEach((option, index) => {
     const button = document.createElement('button');
     const letter = document.createElement('span');
+    const copy = document.createElement('span');
+    const state = document.createElement('span');
     letter.className = 'letter';
-    letter.textContent = String.fromCharCode(65 + index) + '.';
-    button.append(letter, document.createTextNode(option));
-    button.setAttribute('aria-pressed', chosen === index);
-    if (chosen === index) button.classList.add('chosen');
-    if (!takingExam && (chosen !== undefined || submitted) && question.a !== null) {
-      if (index === question.a) button.classList.add('yes');
-      else if (index === chosen) button.classList.add('no');
+    letter.textContent = String.fromCharCode(65 + index);
+    copy.className = 'option-copy';
+    copy.textContent = option;
+    state.className = 'option-state';
+    const selected = chosen === index;
+    button.setAttribute('aria-pressed', selected);
+    if (selected) button.classList.add('chosen');
+    if (graded && index === question.a) {
+      button.classList.add('yes');
+      state.textContent = '✓';
+      state.setAttribute('role', 'img');
+      state.setAttribute('aria-label', 'Đáp án đúng');
+    } else if (graded && selected) {
+      button.classList.add('no');
+      state.textContent = '×';
+      state.setAttribute('role', 'img');
+      state.setAttribute('aria-label', 'Đáp án sai');
+    } else {
+      if (selected) state.textContent = '•';
+      state.setAttribute('aria-hidden', 'true');
     }
+    button.append(letter, copy, state);
     button.disabled = submitted || locked;
     button.onclick = () => {
       if (playing && Object.hasOwn(survival.answers, id)) return;
