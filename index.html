@@ -364,6 +364,8 @@ function migrate(legacy) {
 }
 let history = load(storageKey) ?? migrate(load('dzlaw1') ?? {});
 let current = 'zombie';
+const wrongReviewThreshold = 10;
+let wrongCount = 0;
 const survivalLives = 3;
 const survivalWaves = 10;
 let survival;
@@ -373,15 +375,17 @@ let exam = {};
 let submitted = false;
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 
+function hasAnswer(id, question) {
+  return Number.isInteger(history[id]) && question.o[history[id]] !== undefined;
+}
 function stats() {
-  const answered = [...questions].filter(([id, question]) =>
-    Number.isInteger(history[id]) && question.o[history[id]] !== undefined);
+  const answered = [...questions].filter(([id, question]) => hasAnswer(id, question));
   const scored = answered.filter(([, question]) => question.a !== null);
+  const correct = scored.filter(([id, question]) => history[id] === question.a).length;
   $('done').textContent = answered.length;
   $('prog').value = answered.length;
-  $('acc').textContent = scored.length
-    ? Math.round(100 * scored.filter(([id, question]) => history[id] === question.a).length / scored.length) + '%'
-    : '0%';
+  $('acc').textContent = scored.length ? Math.round(100 * correct / scored.length) + '%' : '0%';
+  wrongCount = scored.length - correct;
 }
 function save() {
   try {
@@ -389,7 +393,9 @@ function save() {
   } catch {
     // Progress is still available during the current session.
   }
+  const previousWrongCount = wrongCount;
   stats();
+  return previousWrongCount < wrongReviewThreshold && wrongCount >= wrongReviewThreshold;
 }
 function mode(selected) {
   current = selected;
@@ -402,7 +408,7 @@ function mode(selected) {
   ids = [...questions].filter(([id, question]) => {
     if ($('topic').value && question.t !== $('topic').value) return false;
     if (current === 'exam' || current === 'zombie') return question.a !== null;
-    if (current === 'wrong') return question.a !== null && history[id] !== undefined && history[id] !== question.a;
+    if (current === 'wrong') return question.a !== null && hasAnswer(id, question) && history[id] !== question.a;
     return true;
   }).map(([id]) => id);
   if (current === 'exam' || current === 'zombie') {
@@ -413,6 +419,15 @@ function mode(selected) {
     ids = ids.slice(0, current === 'zombie' ? survivalWaves : 50);
   }
   render();
+}
+function reviewWrong({score = '', focus = true} = {}) {
+  $('topic').value = '';
+  mode('wrong');
+  const message = `Đã chuyển sang ôn ${wrongCount} câu sai.`;
+  const result = $('result');
+  result.hidden = false;
+  result.textContent = score ? `${score}\n${message}` : message;
+  if (focus) $('q').focus();
 }
 function answerText(question, chosen) {
   if (question.a === null) return 'Câu này chưa xác định đáp án.';
@@ -540,7 +555,10 @@ function render() {
       if (takingExam) exam[id] = index;
       else {
         history[id] = index;
-        save();
+        if (save() && current !== 'wrong') {
+          reviewWrong();
+          return;
+        }
       }
       render();
       if (playing) $('next').focus(); else $('opts').children[index].focus();
@@ -566,10 +584,14 @@ function move(direction) {
   if (current === 'exam' && !submitted && direction === 1 && pos === ids.length - 1) {
     submitted = true;
     const correct = ids.filter(id => exam[id] === questions.get(id).a).length;
+    const score = `Kết quả: ${correct}/${ids.length} câu đúng · ${(10 * correct / ids.length).toFixed(2)}/10`;
     Object.assign(history, exam);
-    save();
+    if (save()) {
+      reviewWrong({score});
+      return;
+    }
     $('result').hidden = false;
-    $('result').textContent = `Kết quả: ${correct}/${ids.length} câu đúng · ${(10 * correct / ids.length).toFixed(2)}/10`;
+    $('result').textContent = score;
     pos = 0;
   } else {
     pos = Math.max(0, Math.min(ids.length - 1, pos + direction));
@@ -601,7 +623,8 @@ $('reset').onclick = () => {
   }
 };
 stats();
-mode('zombie');
+if (wrongCount >= wrongReviewThreshold) reviewWrong({focus:false});
+else mode('zombie');
 </script>
 </body>
 </html>
