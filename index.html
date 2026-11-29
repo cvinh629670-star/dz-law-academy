@@ -176,6 +176,7 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
 #result{margin:0 0 16px;border-color:#88654e;background:#392b34;color:var(--quiz-accent);font-weight:680}
 #reference:not([hidden]){display:inline-block;color:var(--quiz-accent);text-underline-offset:3px}
 .actions{border-top:1px solid #4b3d53;padding-top:14px;margin-top:16px}
+.actions[hidden]{display:none}
 .actions .primary{min-width:124px;margin-inline-start:auto;background:var(--quiz-accent);border-color:var(--quiz-accent)}
 .actions .primary:hover:not(:disabled){background:#ffe1ba;border-color:#ffe1ba}
 .actions .primary:disabled{background:#372b39;border-color:#5c4a59;color:#c6b5c7;opacity:1}
@@ -240,7 +241,7 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
       <div class="opts" id="opts" role="group" aria-label="Các đáp án"></div>
       <p id="note" role="status"></p>
       <a id="reference" class="hint" target="_blank" rel="noopener" hidden></a>
-      <div class="actions">
+      <div class="actions" id="quiz-actions">
         <button id="prev">← Trước</button>
         <button id="reveal">Xem đáp án</button>
         <button id="next" class="primary">Tiếp →</button>
@@ -371,6 +372,7 @@ const survivalWaves = 10;
 let survival;
 let ids = [];
 let pos = 0;
+let reviewChoice;
 let exam = {};
 let submitted = false;
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -400,6 +402,7 @@ function save() {
 function mode(selected) {
   current = selected;
   pos = 0;
+  reviewChoice = undefined;
   exam = {};
   submitted = false;
   survival = {lives: survivalLives, hits: 0, answers: Object.create(null)};
@@ -437,6 +440,11 @@ function answerText(question, chosen) {
 }
 function showFeedback(question, chosen) {
   const note = $('note');
+  if (current === 'wrong') {
+    note.dataset.tone = 'incorrect';
+    note.textContent = 'Chưa đúng. Hãy thử lại.';
+    return;
+  }
   note.dataset.tone = chosen === undefined || question.a === null ? 'neutral'
     : chosen === question.a ? 'correct' : 'incorrect';
   note.textContent = answerText(question, chosen);
@@ -471,14 +479,19 @@ function renderBattle(question, choice) {
       ' Hạ ' + survival.hits + ' zombie qua ' + (pos + 1) + ' đợt.';
   }
 }
+function emptyQuestionText() {
+  if (current !== 'wrong') return 'Không có câu hỏi trong mục này.';
+  if (!ids.length) return 'Bạn chưa có câu sai trong mục này.';
+  if (wrongCount) return `Đã làm đúng hết câu sai trong chủ đề này. Còn ${wrongCount} câu ở chủ đề khác.`;
+  return 'Bạn đã làm đúng hết các câu sai.';
+}
 function renderQuestion(question) {
   const progress = $('question-progress');
   const source = $('question-source');
   const heading = $('q');
   const excerpt = $('question-excerpt');
-  const sourceText = question?.reference ? '' : question?.s ?? '';
-  const prompt = question?.q ?? (current === 'wrong'
-    ? 'Bạn chưa có câu sai trong mục này.' : 'Không có câu hỏi trong mục này.');
+  const sourceText = current === 'wrong' || question?.reference ? '' : question?.s ?? '';
+  const prompt = question?.q ?? emptyQuestionText();
   const quoted = prompt.match(/^([\s\S]+?[?:])\s+([“"][\s\S]{80,}[”"][.!?]?)$/u);
 
   $('meta').hidden = !question;
@@ -499,14 +512,16 @@ function render() {
   const question = questions.get(id);
   const takingExam = current === 'exam' && !submitted;
   const playing = current === 'zombie';
-  const chosen = playing ? survival.answers[id] : current === 'exam' ? exam[id] : history[id];
+  const reviewing = current === 'wrong';
+  const chosen = reviewing ? reviewChoice : playing ? survival.answers[id] : current === 'exam' ? exam[id] : history[id];
   $('opts').replaceChildren();
   $('note').textContent = '';
   $('reference').hidden = true;
   $('prev').disabled = !question || pos === 0;
   $('next').disabled = !question || (!takingExam && pos === ids.length - 1);
   $('next').textContent = takingExam && pos === ids.length - 1 ? 'Nộp bài' : 'Tiếp →';
-  $('reveal').hidden = takingExam || playing;
+  $('quiz-actions').hidden = reviewing;
+  $('reveal').hidden = takingExam || playing || reviewing;
   $('reveal').disabled = !question;
   renderQuestion(question);
   renderBattle(question, chosen);
@@ -526,12 +541,12 @@ function render() {
     const selected = chosen === index;
     button.setAttribute('aria-pressed', selected);
     if (selected) button.classList.add('chosen');
-    if (graded && index === question.a) {
+    if (graded && index === question.a && !reviewing) {
       button.classList.add('yes');
       state.textContent = '✓';
       state.setAttribute('role', 'img');
       state.setAttribute('aria-label', 'Đáp án đúng');
-    } else if (graded && selected) {
+    } else if (graded && selected && index !== question.a) {
       button.classList.add('no');
       state.textContent = '×';
       state.setAttribute('role', 'img');
@@ -544,12 +559,13 @@ function render() {
     button.disabled = submitted || locked;
     button.onclick = () => {
       if (playing && Object.hasOwn(survival.answers, id)) return;
+      const correct = index === question.a;
       const effect = takingExam || question.a === null ? 'click'
-        : index === question.a ? 'correct' : 'wrong';
+        : correct ? 'correct' : 'wrong';
       playSound(effect);
       if (playing) {
         survival.answers[id] = index;
-        if (index === question.a) survival.hits++;
+        if (correct) survival.hits++;
         else survival.lives--;
       }
       if (takingExam) exam[id] = index;
@@ -560,8 +576,15 @@ function render() {
           return;
         }
       }
+      const advancing = reviewing && correct;
+      if (reviewing) {
+        reviewChoice = advancing ? undefined : index;
+        if (advancing) pos++;
+      }
       render();
-      if (playing) $('next').focus(); else $('opts').children[index].focus();
+      if (advancing) $('q').focus();
+      else if (playing) $('next').focus();
+      else $('opts').children[index].focus();
     };
     $('opts').append(button);
   });
@@ -570,7 +593,7 @@ function render() {
   }
 }
 function move(direction) {
-  if (!ids.length) return;
+  if (!ids.length || current === 'wrong') return;
   if (current === 'zombie') {
     if (direction !== 1 || !Object.hasOwn(survival.answers, ids[pos])) return;
     if (!survival.lives || pos === ids.length - 1) mode('zombie');
@@ -612,6 +635,7 @@ $('topic').onchange = () => mode(current);
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('reveal').onclick = () => {
+  if (current === 'wrong') return;
   const question = questions.get(ids[pos]);
   if (question) showFeedback(question);
 };
