@@ -86,7 +86,14 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
 .question-progress::-webkit-progress-value{border-radius:5px;background:linear-gradient(90deg,#e7a777,#ffcf99)}
 .question-progress::-moz-progress-bar{border-radius:5px;background:linear-gradient(90deg,#e7a777,#ffcf99)}
 .question-source{margin:9px 0 0;color:var(--muted);font-size:.8rem}
-#q{margin:0 0 15px;font-size:clamp(1.15rem,2.2vw,1.5rem);line-height:1.35;text-wrap:pretty}
+#q{
+  margin:0 0 15px;
+  color:#fff7fb;
+  font-size:clamp(1.25rem,1rem + 1.2vw,1.625rem);
+  font-weight:650;
+  line-height:1.45;
+  text-wrap:pretty;
+}
 .question-excerpt{
   margin:0 0 17px;
   padding:12px 15px;
@@ -94,9 +101,10 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
   border-inline-start:3px solid #d5a074;
   border-radius:0 11px 11px 0;
   background:#241d30;
-  color:#e9dfee;
-  font-size:clamp(.94rem,1.6vw,1.04rem);
-  line-height:1.6;
+  color:#f2edf6;
+  font-size:clamp(1.0625rem,.98rem + .4vw,1.125rem);
+  line-height:1.67;
+  text-wrap:pretty;
 }
 .opts{display:grid;gap:8px}
 .opts button{
