@@ -339,6 +339,7 @@ for (const indices of groups.values()) {
 }
 
 const storageKey = 'dzlaw2';
+const reviewTailKey = 'dzlaw-review-tail';
 function load(key) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
@@ -364,6 +365,8 @@ function migrate(legacy) {
   return migrated;
 }
 let history = load(storageKey) ?? migrate(load('dzlaw1') ?? {});
+const savedReviewTail = load(reviewTailKey);
+const reviewTail = new Set(Array.isArray(savedReviewTail) ? savedReviewTail.filter(id => questions.has(id)) : []);
 let current = 'zombie';
 const wrongReviewThreshold = 10;
 let wrongCount = 0;
@@ -380,6 +383,9 @@ const modeButtons = [...document.querySelectorAll('[data-mode]')];
 function hasAnswer(id, question) {
   return Number.isInteger(history[id]) && question.o[history[id]] !== undefined;
 }
+function isWrongAnswer(id, question) {
+  return question?.a != null && hasAnswer(id, question) && history[id] !== question.a;
+}
 function stats() {
   const answered = [...questions].filter(([id, question]) => hasAnswer(id, question));
   const scored = answered.filter(([, question]) => question.a !== null);
@@ -390,8 +396,12 @@ function stats() {
   wrongCount = scored.length - correct;
 }
 function save() {
+  for (const id of reviewTail) {
+    if (!isWrongAnswer(id, questions.get(id))) reviewTail.delete(id);
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify(history));
+    localStorage.setItem(reviewTailKey, JSON.stringify([...reviewTail]));
   } catch {
     // Progress is still available during the current session.
   }
@@ -411,9 +421,14 @@ function mode(selected) {
   ids = [...questions].filter(([id, question]) => {
     if ($('topic').value && question.t !== $('topic').value) return false;
     if (current === 'exam' || current === 'zombie') return question.a !== null;
-    if (current === 'wrong') return question.a !== null && hasAnswer(id, question) && history[id] !== question.a;
+    if (current === 'wrong') return isWrongAnswer(id, question);
     return true;
   }).map(([id]) => id);
+  if (current === 'wrong' && reviewTail.size) {
+    const pending = new Set(ids);
+    ids = ids.filter(id => !reviewTail.has(id));
+    ids.push(...[...reviewTail].filter(id => pending.has(id)));
+  }
   if (current === 'exam' || current === 'zombie') {
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -490,15 +505,18 @@ function renderQuestion(question) {
   const source = $('question-source');
   const heading = $('q');
   const excerpt = $('question-excerpt');
-  const sourceText = current === 'wrong' || question?.reference ? '' : question?.s ?? '';
+  const reviewing = current === 'wrong';
+  const sourceText = reviewing || question?.reference ? '' : question?.s ?? '';
   const prompt = question?.q ?? emptyQuestionText();
   const quoted = prompt.match(/^([\s\S]+?[?:])\s+([“"][\s\S]{80,}[”"][.!?]?)$/u);
 
   $('meta').hidden = !question;
-  $('question-index').textContent = question ? `Câu ${pos + 1} / ${ids.length}` : '';
+  const label = reviewing ? `Còn ${ids.length - pos} câu` : `Câu ${pos + 1} / ${ids.length}`;
+  $('question-index').textContent = question ? label : '';
   $('question-topic').textContent = question?.t ?? '';
   progress.max = Math.max(ids.length, 1);
-  progress.value = question ? pos + 1 : 0;
+  progress.value = question ? pos + (reviewing ? 0 : 1) : 0;
+  progress.setAttribute('aria-label', reviewing ? 'Tiến độ ôn câu sai' : 'Vị trí trong lượt luyện tập');
   source.textContent = sourceText;
   source.hidden = !sourceText;
   heading.textContent = quoted ? quoted[1] : prompt;
@@ -506,6 +524,29 @@ function renderQuestion(question) {
   excerpt.textContent = quoted?.[2] ?? '';
   if (quoted) heading.setAttribute('aria-describedby', excerpt.id);
   else heading.removeAttribute('aria-describedby');
+}
+function answerReview(id, index, correct) {
+  const requeue = correct && reviewChoice !== undefined;
+  if (requeue) {
+    // Keep the saved wrong answer until the next attempt is correct on the first try.
+    ids.splice(pos, 1);
+    ids.push(id);
+    reviewTail.delete(id);
+    reviewTail.add(id);
+  } else {
+    history[id] = index;
+    if (correct) pos++;
+  }
+  reviewChoice = correct ? undefined : index;
+  save();
+  render();
+  if (requeue) {
+    const note = $('note');
+    note.dataset.tone = 'correct';
+    note.textContent = 'Đúng rồi. Câu vừa sửa đã được xếp cuối để làm lại.';
+  }
+  const focusTarget = correct ? $('q') : $('opts').children[index];
+  focusTarget.focus();
 }
 function render() {
   const id = ids[pos];
@@ -563,6 +604,10 @@ function render() {
       const effect = takingExam || question.a === null ? 'click'
         : correct ? 'correct' : 'wrong';
       playSound(effect);
+      if (reviewing) {
+        answerReview(id, index, correct);
+        return;
+      }
       if (playing) {
         survival.answers[id] = index;
         if (correct) survival.hits++;
@@ -571,19 +616,13 @@ function render() {
       if (takingExam) exam[id] = index;
       else {
         history[id] = index;
-        if (save() && current !== 'wrong') {
+        if (save()) {
           reviewWrong();
           return;
         }
       }
-      const advancing = reviewing && correct;
-      if (reviewing) {
-        reviewChoice = advancing ? undefined : index;
-        if (advancing) pos++;
-      }
       render();
-      if (advancing) $('q').focus();
-      else if (playing) $('next').focus();
+      if (playing) $('next').focus();
       else $('opts').children[index].focus();
     };
     $('opts').append(button);
