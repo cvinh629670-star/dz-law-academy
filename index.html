@@ -69,8 +69,9 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
 .game-guide{margin:0 0 16px;color:var(--muted);font-size:.85rem}
 .question-meta{margin-bottom:16px}
 .question-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.question-index,.question-topic{font-size:.82rem;font-weight:680}
+.question-index,.question-topic,.question-review-passes{font-size:.82rem;font-weight:680}
 .question-index{color:var(--quiz-accent);font-variant-numeric:tabular-nums}
+.question-review-passes{color:var(--muted);font-variant-numeric:tabular-nums}
 .question-topic{padding:3px 9px;border:1px solid #594862;border-radius:7px;background:#33263d;color:#eee1ef}
 .question-progress{
   appearance:none;
@@ -232,6 +233,7 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
         <div class="question-meta-row">
           <span id="question-index" class="question-index"></span>
           <span id="question-topic" class="question-topic"></span>
+          <span id="review-passes" class="question-review-passes" hidden></span>
         </div>
         <progress id="question-progress" class="question-progress" aria-label="Vị trí trong lượt luyện tập"></progress>
         <p id="question-source" class="question-source" hidden></p>
@@ -338,8 +340,10 @@ for (const indices of groups.values()) {
   questions.set(id, {...item, a: correct < 0 ? null : correct, indices});
 }
 
-const storageKey = 'dzlaw2';
-const reviewTailKey = 'dzlaw-review-tail';
+const storageKey = 'dzlaw3';
+const reviewClockKey = 'dzlaw-review-clock';
+const reviewInterval = 10 * 60 * 1000;
+const reviewPassesRequired = 3;
 function load(key) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
@@ -364,12 +368,12 @@ function migrate(legacy) {
   }
   return migrated;
 }
-let history = load(storageKey) ?? migrate(load('dzlaw1') ?? {});
-const savedReviewTail = load(reviewTailKey);
-const reviewTail = new Set(Array.isArray(savedReviewTail) ? savedReviewTail.filter(id => questions.has(id)) : []);
+const savedProgress = load(storageKey);
+let history = savedProgress?.history ?? load('dzlaw2') ?? migrate(load('dzlaw1') ?? {});
+const pendingReviews = restorePendingReviews(savedProgress?.pending);
+const savedDeadline = load(reviewClockKey)?.nextReviewAt;
+let nextReviewAt = savedDeadline > 0 && Number.isSafeInteger(savedDeadline) ? savedDeadline : Date.now() + reviewInterval;
 let current = 'zombie';
-const wrongReviewThreshold = 10;
-let wrongCount = 0;
 const survivalLives = 3;
 const survivalWaves = 10;
 let survival;
@@ -386,6 +390,32 @@ function hasAnswer(id, question) {
 function isWrongAnswer(id, question) {
   return question?.a != null && hasAnswer(id, question) && history[id] !== question.a;
 }
+function restorePendingReviews(entries) {
+  const pending = new Map();
+  if (Array.isArray(entries)) {
+    for (const entry of entries) {
+      if (!Array.isArray(entry)) continue;
+      const [id, passes] = entry;
+      if (questions.get(id)?.a != null && Number.isInteger(passes) && passes >= 0 && passes < reviewPassesRequired) {
+        pending.set(id, passes);
+      }
+    }
+  }
+  for (const [id, question] of questions) {
+    if (!pending.has(id) && isWrongAnswer(id, question)) pending.set(id, 0);
+  }
+  if (!Array.isArray(entries)) {
+    const previousTail = load('dzlaw-review-tail');
+    for (const id of Array.isArray(previousTail) ? previousTail : []) {
+      if (pending.delete(id)) pending.set(id, 0);
+    }
+  }
+  return pending;
+}
+function recordAnswer(id, choice) {
+  history[id] = choice;
+  if (!pendingReviews.has(id) && isWrongAnswer(id, questions.get(id))) pendingReviews.set(id, 0);
+}
 function stats() {
   const answered = [...questions].filter(([id, question]) => hasAnswer(id, question));
   const scored = answered.filter(([, question]) => question.a !== null);
@@ -393,21 +423,14 @@ function stats() {
   $('done').textContent = answered.length;
   $('prog').value = answered.length;
   $('acc').textContent = scored.length ? Math.round(100 * correct / scored.length) + '%' : '0%';
-  wrongCount = scored.length - correct;
 }
 function save() {
-  for (const id of reviewTail) {
-    if (!isWrongAnswer(id, questions.get(id))) reviewTail.delete(id);
-  }
   try {
-    localStorage.setItem(storageKey, JSON.stringify(history));
-    localStorage.setItem(reviewTailKey, JSON.stringify([...reviewTail]));
+    localStorage.setItem(storageKey, JSON.stringify({history, pending: [...pendingReviews]}));
   } catch {
     // Progress is still available during the current session.
   }
-  const previousWrongCount = wrongCount;
   stats();
-  return previousWrongCount < wrongReviewThreshold && wrongCount >= wrongReviewThreshold;
 }
 function mode(selected) {
   current = selected;
@@ -418,18 +441,14 @@ function mode(selected) {
   survival = {lives: survivalLives, hits: 0, answers: Object.create(null)};
   $('result').hidden = true;
   modeButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === current));
-  ids = [...questions].filter(([id, question]) => {
-    if ($('topic').value && question.t !== $('topic').value) return false;
-    if (current === 'exam' || current === 'zombie') return question.a !== null;
-    if (current === 'wrong') return isWrongAnswer(id, question);
-    return true;
-  }).map(([id]) => id);
-  if (current === 'wrong' && reviewTail.size) {
-    const pending = new Set(ids);
-    ids = ids.filter(id => !reviewTail.has(id));
-    ids.push(...[...reviewTail].filter(id => pending.has(id)));
-  }
-  if (current === 'exam' || current === 'zombie') {
+  const topic = $('topic').value;
+  const gradedOnly = current === 'exam' || current === 'zombie';
+  const pool = current === 'wrong' ? pendingReviews : questions;
+  ids = [...pool.keys()].filter(id => {
+    const question = questions.get(id);
+    return (!topic || question.t === topic) && (!gradedOnly || question.a !== null);
+  });
+  if (gradedOnly) {
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -441,11 +460,32 @@ function mode(selected) {
 function reviewWrong({score = '', focus = true} = {}) {
   $('topic').value = '';
   mode('wrong');
-  const message = `Đã chuyển sang ôn ${wrongCount} câu sai.`;
+  const message = `Đến giờ ôn ${pendingReviews.size} câu sai.`;
   const result = $('result');
   result.hidden = false;
   result.textContent = score ? `${score}\n${message}` : message;
   if (focus) $('q').focus();
+}
+function saveReviewDeadline() {
+  try {
+    localStorage.setItem(reviewClockKey, JSON.stringify({nextReviewAt}));
+  } catch {
+    // The timer can still run while the page is open.
+  }
+}
+function checkReviewDeadline({score = '', focus = true} = {}) {
+  const now = Date.now();
+  if (now < nextReviewAt || document.hidden) return false;
+  if (current === 'exam' && !submitted && ids.length) return false;
+  const reviewing = current === 'wrong' && pos < ids.length;
+  if (reviewing && $('topic').value) return false;
+
+  nextReviewAt = now + reviewInterval;
+  saveReviewDeadline();
+  if (!pendingReviews.size || reviewing) return false;
+  const examScore = current === 'exam' && submitted ? score || $('result').textContent : '';
+  reviewWrong({score: examScore, focus});
+  return true;
 }
 function answerText(question, chosen) {
   if (question.a === null) return 'Câu này chưa xác định đáp án.';
@@ -497,11 +537,12 @@ function renderBattle(question, choice) {
 function emptyQuestionText() {
   if (current !== 'wrong') return 'Không có câu hỏi trong mục này.';
   if (!ids.length) return 'Bạn chưa có câu sai trong mục này.';
-  if (wrongCount) return `Đã làm đúng hết câu sai trong chủ đề này. Còn ${wrongCount} câu ở chủ đề khác.`;
+  if (pendingReviews.size) return `Đã ôn xong chủ đề này. Còn ${pendingReviews.size} câu ở chủ đề khác.`;
   return 'Bạn đã làm đúng hết các câu sai.';
 }
 function renderQuestion(question) {
   const progress = $('question-progress');
+  const reviewPasses = $('review-passes');
   const source = $('question-source');
   const heading = $('q');
   const excerpt = $('question-excerpt');
@@ -514,6 +555,8 @@ function renderQuestion(question) {
   const label = reviewing ? `Còn ${ids.length - pos} câu` : `Câu ${pos + 1} / ${ids.length}`;
   $('question-index').textContent = question ? label : '';
   $('question-topic').textContent = question?.t ?? '';
+  reviewPasses.hidden = !question || !reviewing;
+  reviewPasses.textContent = question && reviewing ? `Đúng ${pendingReviews.get(ids[pos])}/${reviewPassesRequired} lượt` : '';
   progress.max = Math.max(ids.length, 1);
   progress.value = question ? pos + (reviewing ? 0 : 1) : 0;
   progress.setAttribute('aria-label', reviewing ? 'Tiến độ ôn câu sai' : 'Vị trí trong lượt luyện tập');
@@ -526,24 +569,29 @@ function renderQuestion(question) {
   else heading.removeAttribute('aria-describedby');
 }
 function answerReview(id, index, correct) {
-  const requeue = correct && reviewChoice !== undefined;
-  if (requeue) {
-    // Keep the saved wrong answer until the next attempt is correct on the first try.
-    ids.splice(pos, 1);
-    ids.push(id);
-    reviewTail.delete(id);
-    reviewTail.add(id);
-  } else {
-    history[id] = index;
-    if (correct) pos++;
+  const earnedPass = correct && reviewChoice === undefined;
+  const passes = pendingReviews.get(id) + (earnedPass ? 1 : 0);
+  const requeue = correct && passes < reviewPassesRequired;
+  recordAnswer(id, index);
+  if (correct) {
+    pendingReviews.delete(id);
+    if (requeue) {
+      pendingReviews.set(id, passes);
+      ids.splice(pos, 1);
+      ids.push(id);
+    } else {
+      pos++;
+    }
   }
   reviewChoice = correct ? undefined : index;
   save();
+  if (pos === ids.length && checkReviewDeadline()) return;
   render();
   if (requeue) {
     const note = $('note');
     note.dataset.tone = 'correct';
-    note.textContent = 'Đúng rồi. Câu vừa sửa đã được xếp cuối để làm lại.';
+    note.textContent = earnedPass ? `Câu vừa rồi đã đúng ${passes}/${reviewPassesRequired} lượt và được xếp cuối.`
+      : 'Đúng rồi. Câu vừa sửa đã được xếp cuối để làm lại.';
   }
   const focusTarget = correct ? $('q') : $('opts').children[index];
   focusTarget.focus();
@@ -615,11 +663,8 @@ function render() {
       }
       if (takingExam) exam[id] = index;
       else {
-        history[id] = index;
-        if (save()) {
-          reviewWrong();
-          return;
-        }
+        recordAnswer(id, index);
+        save();
       }
       render();
       if (playing) $('next').focus();
@@ -647,11 +692,11 @@ function move(direction) {
     submitted = true;
     const correct = ids.filter(id => exam[id] === questions.get(id).a).length;
     const score = `Kết quả: ${correct}/${ids.length} câu đúng · ${(10 * correct / ids.length).toFixed(2)}/10`;
-    Object.assign(history, exam);
-    if (save()) {
-      reviewWrong({score});
-      return;
+    for (const id of ids) {
+      if (Object.hasOwn(exam, id)) recordAnswer(id, exam[id]);
     }
+    save();
+    if (checkReviewDeadline({score})) return;
     $('result').hidden = false;
     $('result').textContent = score;
     pos = 0;
@@ -669,8 +714,14 @@ const number = new Intl.NumberFormat('vi-VN');
 $('total').textContent = number.format(questions.size);
 $('prog').max = questions.size;
 $('dedup').textContent = `Đã tự động gộp ${number.format(data.length - questions.size)} mục trùng lặp, gồm cả các bản đảo thứ tự đáp án.`;
-modeButtons.forEach(button => button.onclick = () => mode(button.dataset.mode));
-$('topic').onchange = () => mode(current);
+modeButtons.forEach(button => button.onclick = () => {
+  mode(button.dataset.mode);
+  checkReviewDeadline();
+});
+$('topic').onchange = () => {
+  mode(current);
+  checkReviewDeadline();
+};
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('reveal').onclick = () => {
@@ -681,13 +732,20 @@ $('reveal').onclick = () => {
 $('reset').onclick = () => {
   if (confirm('Xóa tiến độ học tập?')) {
     history = {};
+    pendingReviews.clear();
+    nextReviewAt = Date.now() + reviewInterval;
+    saveReviewDeadline();
     save();
     mode('all');
   }
 };
 stats();
-if (wrongCount >= wrongReviewThreshold) reviewWrong({focus:false});
-else mode('zombie');
+if (nextReviewAt !== savedDeadline) saveReviewDeadline();
+mode('zombie');
+checkReviewDeadline({focus:false});
+setInterval(checkReviewDeadline, 1000);
+document.addEventListener('visibilitychange', () => checkReviewDeadline());
+window.addEventListener('focus', () => checkReviewDeadline());
 </script>
 </body>
 </html>
