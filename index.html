@@ -73,6 +73,14 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
 .game-guide{margin:0 0 10px;color:var(--muted);font-size:.88rem}
 @media(max-width:480px){.hud{padding:8px}.hud strong{font-size:1rem}.actor{width:54%;height:73%}.alice{left:0}.zombie{right:0}}
 @media(prefers-reduced-motion:reduce){.battle .actor{animation:none!important;transition:none}}
+.battle[hidden]{display:none}
+.quiz-content{min-width:0}
+@media(min-width:800px){
+  body:has(.survival-layout) .wrap{width:min(100%,1320px)}
+  .survival-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start;gap:24px}
+  .survival-layout .quiz-content{grid-area:1/1}
+  .survival-layout .battle{grid-area:1/2;position:sticky;top:16px;height:clamp(320px,36vw,480px);margin-bottom:0}
+}
 </style>
 </head>
 <body>
@@ -96,7 +104,7 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
     </nav>
     <label>Chủ đề<select id="topic"><option value="">Tất cả chủ đề</option></select></label>
   </div>
-  <section class="panel" aria-labelledby="q">
+  <section class="panel quiz" aria-labelledby="q">
     <div class="battle" id="battle" hidden>
       <div class="hud">
         <div><span>Sinh lực</span><strong id="health"></strong></div>
@@ -106,6 +114,7 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
       <div class="actor alice" aria-hidden="true"></div>
       <div class="actor zombie" aria-hidden="true"></div>
     </div>
+    <div class="quiz-content">
     <p class="game-guide" id="game-guide" hidden>Trả lời đúng để hạ zombie. Sai mất 1 mạng. Sống sót qua tối đa 10 đợt để giữ căn cứ.</p>
     <p id="result" role="status" hidden></p>
     <div id="meta"></div>
@@ -119,6 +128,7 @@ nav button[aria-pressed=true],.primary{color:#291829;background:var(--brand);bor
       <button id="next" class="primary">Tiếp →</button>
     </div>
     <p class="hint">Đáp án mang tính tham khảo. Câu chưa xác định đáp án được bỏ qua khi tính độ chính xác.</p>
+    </div>
   </section>
   <div class="settings">
     <button id="reset">Đặt lại tiến độ</button>
@@ -305,6 +315,7 @@ function renderBattle(question, choice) {
   const playing = current === 'zombie';
   const battle = $('battle');
   battle.hidden = !playing;
+  battle.parentElement.classList.toggle('survival-layout', playing);
   $('game-guide').hidden = !playing;
   $('prev').hidden = playing;
   if (!playing) return;
